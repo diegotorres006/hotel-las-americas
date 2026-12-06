@@ -1,0 +1,77 @@
+{
+  "auth": {
+    "providers": {
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Hotel Las Americas PMS",
+        "supportEmail": "juandiegotorresmaldonado49@gmail.com",
+        "authorizedRedirectUris": [
+          "https://sistemahotellasamericas.firebaseapp.com/__/auth/handler",
+          "https://sistemahotellasamericas.web.app/__/auth/handler",
+          "http://localhost:3847"
+        ]
+      }
+    }
+  },
+  "firestore": {
+    "database": "(default)",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "hosting": {
+    "site": "sistemahotellasamericas",
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      ".firebaserc",
+      "firestore.rules",
+      "firestore.indexes.json",
+      "package.json",
+      "package-lock.json",
+      "README.md",
+      "INICIAR_HOTEL_LAS_AMERICAS.bat",
+      "server_booking_bridge.js",
+      ".git/**",
+      ".github/**",
+      "**/.*",
+      "node_modules/**",
+      "data/**",
+      "scripts/**",
+      "server/**",
+      "scratch/**",
+      "booking_chrome_extension/**"
+    ],
+    "rewrites": [
+      { "source": "/v1", "destination": "/index.html" },
+      { "source": "/v1/", "destination": "/index.html" },
+      { "source": "/v2", "destination": "/index.html" },
+      { "source": "/v2/", "destination": "/index.html" },
+      { "source": "/v3", "destination": "/index.html" },
+      { "source": "/v3/", "destination": "/index.html" },
+      { "source": "/v4", "destination": "/index.html" },
+      { "source": "/v4/", "destination": "/index.html" },
+      { "source": "/v5", "destination": "/index.html" },
+      { "source": "/v5/", "destination": "/index.html" },
+      { "source": "/v6", "destination": "/index.html" },
+      { "source": "/v6/", "destination": "/index.html" },
+      { "source": "/v7", "destination": "/index.html" },
+      { "source": "/v7/", "destination": "/index.html" },
+      { "source": "/v8", "destination": "/index.html" },
+      { "source": "/v8/", "destination": "/index.html" },
+      { "source": "/v9", "destination": "/index.html" },
+      { "source": "/v9/", "destination": "/index.html" },
+      { "source": "/v10", "destination": "/index.html" },
+      { "source": "/v10/", "destination": "/index.html" }
+    ],
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-store, must-revalidate"
+          }
+        ]
+      }
+    ]
+  }
+}

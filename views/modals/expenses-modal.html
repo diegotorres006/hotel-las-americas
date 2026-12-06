@@ -1,0 +1,108 @@
+<!-- ==================== MODAL: GASTOS HOTEL Y ANTICIPAR SUELDO ==================== -->
+<div id="modal-gastos" class="fixed inset-0 bg-slate-900/75 hidden flex items-center justify-center p-4 z-[60]">
+  <div id="gas-modal-dialog" class="bg-white rounded-xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col modal-animate-in">
+    <!-- Encabezado -->
+    <div class="bg-slate-900 text-white px-5 py-3.5 flex justify-between items-center border-b border-slate-800 shrink-0">
+      <h3 class="font-bold text-sm uppercase tracking-wide text-white">Gastos y Anticipos</h3>
+      <button type="button" onclick="cerrarModalGastos()" class="text-slate-400 hover:text-white text-xl leading-none px-1 cursor-pointer">&times;</button>
+    </div>
+
+    <!-- Cuerpo -->
+    <div id="gas-modal-body" class="p-5 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Columna Formulario -->
+      <div id="gas-col-form" class="lg:col-span-12 space-y-3.5">
+        <!-- Selector Tipo: Gastos Hotel vs Anticipar Sueldo -->
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="gas-tab-tipo-gasto" onclick="seleccionarTipoEgreso('gasto')"
+            class="py-2 px-3 rounded-lg text-xs font-bold border border-amber-400 bg-amber-900/70 text-amber-100 transition cursor-pointer">
+            Gastos Hotel
+          </button>
+          <button type="button" id="gas-tab-tipo-anticipo" onclick="seleccionarTipoEgreso('anticipo')"
+            class="py-2 px-3 rounded-lg text-xs font-bold border border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700 hover:text-white transition cursor-pointer">
+            Anticipar Sueldo
+          </button>
+        </div>
+        <input type="hidden" id="gas-tipo" value="gasto">
+
+        <!-- Cantidad (siempre descontada de Caja Hotel) -->
+        <div>
+          <label for="gas-monto" class="block text-[11px] font-bold text-slate-300 uppercase tracking-wide mb-1">Cantidad</label>
+          <input type="number" id="gas-monto" step="0.01" min="0.01" placeholder="0.00"
+            oninput="actualizarInfoSaldoCajaGastos()"
+            class="no-number-spinner w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono font-bold text-rose-400 outline-none focus:border-[#d4b06a]">
+        </div>
+
+        <!-- Detalle (visible únicamente en Gastos Hotel; se pliega con animación fluida en Anticipar Sueldo) -->
+        <div id="gas-concepto-wrap" class="hn-smooth-collapse">
+          <div class="hn-smooth-collapse-inner">
+            <label for="gas-concepto" class="block text-[11px] font-bold text-slate-300 uppercase tracking-wide mb-1">Detalle</label>
+            <input type="text" id="gas-concepto" maxlength="140"
+              placeholder="Describa brevemente en qué se gastó..."
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:border-[#d4b06a]">
+          </div>
+        </div>
+
+        <!-- Preview de Caja Hotel -->
+        <div id="gas-saldo-caja-info" class="bg-slate-50 border border-slate-200 rounded-lg p-3 text-[11px] space-y-1.5">
+          <div class="flex justify-between">
+            <span class="text-slate-400">Efectivo en Caja Hotel:</span>
+            <span id="gas-efectivo-actual" class="font-mono font-bold text-white">$0.00</span>
+          </div>
+          <div class="flex justify-between pt-1 border-t border-slate-700/60">
+            <span class="text-slate-400">Quedaría en Caja Hotel:</span>
+            <span id="gas-efectivo-post" class="font-mono font-bold text-emerald-400">$0.00</span>
+          </div>
+          <p id="gas-error-saldo" class="hidden text-[10.5px] font-semibold text-rose-400 pt-1"></p>
+        </div>
+
+        <button type="button" id="btn-registrar-gasto" onclick="registrarGastoTurno()"
+          class="w-full bg-rose-700 hover:bg-rose-600 text-white font-bold py-2.5 rounded-lg text-xs transition shadow-sm cursor-pointer">
+          Registrar Egreso
+        </button>
+      </div>
+
+      <!-- Columna Derecha: Historial y Resumen (VISIBLE ÚNICAMENTE PARA ADMINISTRADORA) -->
+      <div id="gas-panel-historial-admin" class="hidden lg:col-span-7 flex flex-col space-y-3 border-t lg:border-t-0 lg:border-l border-slate-700/70 pt-4 lg:pt-0 lg:pl-5">
+        <!-- Tarjetas de Resumen del Turno -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-slate-800/80 border border-amber-700/60 rounded-lg p-2.5">
+            <div class="text-[10px] font-bold uppercase text-amber-300">Gastos Hotel</div>
+            <div id="gas-res-hospedaje" class="text-base font-mono font-extrabold text-white mt-0.5">$0.00</div>
+          </div>
+          <div class="bg-slate-800/80 border border-purple-700/60 rounded-lg p-2.5">
+            <div class="text-[10px] font-bold uppercase text-purple-300">Anticipos Sueldo</div>
+            <div id="gas-res-anticipos" class="text-base font-mono font-extrabold text-white mt-0.5">$0.00</div>
+          </div>
+        </div>
+
+        <!-- Tabs Vista: Turno Actual vs Historial -->
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+          <div class="flex gap-1.5">
+            <button type="button" id="gas-vista-turno" onclick="cambiarTabVistaGastos('turno')"
+              class="px-3 py-1 rounded-md text-xs font-bold bg-blue-800 text-white border border-blue-500 transition cursor-pointer">
+              Turno Actual
+            </button>
+            <button type="button" id="gas-vista-historial" onclick="cambiarTabVistaGastos('historial')"
+              class="px-3 py-1 rounded-md text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 hover:text-white transition cursor-pointer">
+              Historial de Turnos
+            </button>
+          </div>
+          <span id="gas-conteo-lista" class="text-[11px] font-semibold text-slate-400">0 registro(s)</span>
+        </div>
+
+        <!-- Lista de Egresos -->
+        <div id="lista-gastos-modal" class="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+          <div class="text-center text-slate-400 text-xs py-8 italic">No hay gastos ni anticipos registrados.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pie -->
+    <div class="bg-slate-950/90 px-5 py-3 border-t border-slate-800 flex justify-end items-center shrink-0">
+      <button type="button" onclick="cerrarModalGastos()"
+        class="px-5 py-1.5 bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 hover:border-[#d4b06a] rounded-lg text-xs font-bold transition cursor-pointer">
+        Cerrar
+      </button>
+    </div>
+  </div>
+</div>

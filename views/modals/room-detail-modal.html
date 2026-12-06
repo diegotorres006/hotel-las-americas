@@ -1,0 +1,292 @@
+<!-- COMPONENTE MODAL: Ficha de Detalle de Habitación (views/modals/room-detail-modal.html) -->
+<div id="modal-detalle-hab" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden flex items-center justify-center p-4">
+  <div class="bg-white border border-slate-300 w-full max-w-xl rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] modal-animate-in">
+    <div class="bg-slate-900 px-6 py-4 flex justify-between items-center text-white shrink-0">
+      <div class="flex items-center gap-3">
+        <span id="det-hab-num" class="bg-blue-700 text-white font-mono font-bold text-base px-3 py-1 rounded">#01</span>
+        <div>
+          <h3 id="det-hab-estado" class="font-bold text-white text-sm uppercase tracking-wide hn-font-serif">Información del Huésped</h3>
+          <p id="det-hab-tipo" class="hidden text-xs text-slate-300"></p>
+        </div>
+      </div>
+      <button onclick="cerrarModalDetalle()" class="text-slate-400 hover:text-white p-1 cursor-pointer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="p-6 space-y-4 text-xs text-slate-700 overflow-y-auto flex-1">
+      <div id="det-aviso-pasado-bloqueado" class="hidden bg-amber-950/70 border-l-4 border-l-amber-500 border border-amber-800 p-3 rounded-lg text-amber-200">
+        <strong class="uppercase block font-bold text-[11px]">Registro Histórico Cerrado — Solo Lectura</strong>
+        <span class="text-[11px]">No se admiten modificaciones sobre registros de fechas anteriores.</span>
+      </div>
+
+      <div id="det-aviso-reserva-futura" class="hidden bg-indigo-950/70 border-l-4 border-l-indigo-500 border border-indigo-800 p-3 rounded-lg text-indigo-200">
+        <strong id="det-aviso-reserva-titulo" class="uppercase block font-bold text-[11px]">Reserva Pendiente</strong>
+        <span id="det-aviso-reserva-texto" class="text-[11px]">Habitación reservada, pendiente de llegada (Check-in oficial).</span>
+      </div>
+
+      <div class="bg-slate-50 p-4 rounded-lg border border-slate-200 space-y-2">
+        <div class="flex justify-between"><span id="det-lbl-titular" class="text-slate-500 font-medium">Titular Alojado:</span> <strong id="det-huesped-nombre" class="text-slate-900 font-bold"></strong></div>
+        <div class="flex justify-between"><span class="text-slate-500 font-medium">Identificación:</span> <span id="det-huesped-ci" class="font-mono text-slate-800 font-semibold"></span></div>
+        <div class="flex justify-between"><span class="text-slate-500 font-medium">Procedencia:</span> <span id="det-huesped-proc" class="text-slate-800"></span></div>
+        <div class="flex justify-between"><span class="text-slate-500 font-medium">Teléfono:</span> <span id="det-huesped-tel" class="font-mono text-slate-800"></span></div>
+        <div class="flex justify-between"><span class="text-slate-500 font-medium">Huéspedes:</span> <span id="det-personas-desc" class="text-slate-800 font-semibold"></span></div>
+        <div id="det-vehiculo-wrap" class="hidden flex justify-between"><span class="text-slate-500 font-medium">Vehículo / Placa:</span> <span id="det-vehiculo-placa" class="font-mono text-slate-800 font-semibold"></span></div>
+        <div id="det-observaciones-wrap" class="hidden flex justify-between gap-4"><span class="text-slate-500 font-medium shrink-0">Observaciones:</span> <span id="det-observaciones" class="text-slate-800 text-right"></span></div>
+
+        <div class="border-t border-slate-200 pt-2.5 mt-2.5 space-y-1.5 bg-white p-2.5 rounded border border-slate-200">
+          <div class="flex justify-between items-center">
+            <span class="text-slate-500 font-semibold">Operador que registró:</span>
+            <span id="det-registrado-por" class="text-slate-900 font-bold"></span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="text-slate-500">Hora de Ingreso:</span>
+            <span id="det-hora-registro" class="font-mono text-emerald-400 font-bold"></span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="text-slate-500">Estadía / Se Queda Hasta:</span>
+            <span id="det-fecha-salida" class="font-mono text-sky-300 font-bold">—</span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="text-slate-500">Hora de Salida:</span>
+            <span id="det-hora-salida" class="font-mono text-slate-700 font-semibold">Alojado actualmente</span>
+          </div>
+          <div id="det-modificado-por-wrap" class="hidden flex justify-between items-center pt-1 border-t border-slate-200/70">
+            <span class="text-slate-500">Último cambio por:</span>
+            <span id="det-modificado-por" class="text-amber-700 font-bold"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Historial de Cambios por Empleado -->
+      <div id="det-historial-cambios-wrap" class="hidden bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1.5">
+        <span class="text-[10px] uppercase font-bold text-slate-500 block">Registro de Actividad por Empleado</span>
+        <div id="det-historial-cambios-lista" class="space-y-1 max-h-24 overflow-y-auto text-[11px] text-slate-600"></div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5 text-center">
+        <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+          <span id="det-lbl-pagado" class="text-slate-500 block text-[10px] uppercase font-bold">Monto Abonado</span>
+          <strong id="det-pagado" class="text-emerald-400 font-mono font-bold text-sm"></strong>
+        </div>
+        <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+          <span id="det-lbl-debito" class="text-slate-500 block text-[10px] uppercase font-bold">Saldo Pendiente</span>
+          <strong id="det-debito" class="text-amber-400 font-mono font-bold text-sm"></strong>
+        </div>
+        <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+          <span id="det-lbl-items" class="text-slate-500 block text-[10px] uppercase font-bold">Dotación</span>
+          <strong id="det-dotacion" class="text-slate-800 font-bold text-xs"></strong>
+        </div>
+      </div>
+
+      <!-- Fila Compacta 50/50: Aseo Simple (Izquierda) + Toallas del Día (Derecha) -->
+      <div id="det-fila-aseo-toallas" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-stretch">
+        <!-- Mitad Izquierda: Check simple de Aseo -->
+        <div id="det-aseo-wrap" class="hidden bg-slate-50 px-3 py-2.5 rounded-lg border border-slate-200 flex items-center justify-between gap-2">
+          <label for="det-no-aseo-check" class="flex items-center gap-2 cursor-pointer select-none min-w-0">
+            <input type="checkbox" id="det-no-aseo-check" onchange="cambiarEstadoAseoDesdeDetalle(this.checked)"
+              class="w-4 h-4 rounded border-slate-400 text-rose-500 focus:ring-rose-500 cursor-pointer shrink-0">
+            <span class="text-xs font-bold text-slate-900 truncate">No desea aseo</span>
+          </label>
+          <span id="det-aseo-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide bg-emerald-950/90 text-emerald-300 border border-emerald-600/60 shrink-0">
+            ✓ Sí Aseo
+          </span>
+        </div>
+
+        <!-- Mitad Derecha: Toallas del Día -->
+        <div id="det-toallas-dia-wrap" class="hidden bg-slate-50 px-3 py-2 rounded-lg border border-slate-200 flex flex-col justify-center gap-1">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <span class="text-[10.5px] uppercase font-bold text-slate-300 block leading-tight">Toallas</span>
+              <span id="det-toallas-fecha-lbl" class="font-mono text-[10px] text-sky-300 block"></span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="ajustarToallasDesdeDetalle(-1)" class="w-7 h-7 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600 hover:border-[#d4b06a] text-white font-bold text-sm flex items-center justify-center transition cursor-pointer">−</button>
+              <input type="number" id="det-toallas-hoy-input" min="0" max="20" value="0" onchange="guardarToallasDesdeDetalle(this.value)"
+                class="no-number-spinner w-10 h-7 rounded-md bg-slate-950 border border-slate-600 text-center font-mono font-bold text-xs text-white focus:outline-none">
+              <button type="button" onclick="ajustarToallasDesdeDetalle(1)" class="w-7 h-7 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-600 hover:border-[#d4b06a] text-white font-bold text-sm flex items-center justify-center transition cursor-pointer">+</button>
+            </div>
+          </div>
+          <div id="det-toallas-historial" class="hidden text-[9.5px] font-mono text-slate-400 truncate"></div>
+        </div>
+      </div>
+
+      <!-- Servicio de Lavandería Imputado a la Habitación -->
+      <div id="det-seccion-lavanderia" class="hidden bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] uppercase font-bold text-sky-300 block">Servicios de Lavandería</span>
+          <span id="det-lavanderia-total" class="font-mono text-xs font-bold text-emerald-400"></span>
+        </div>
+        <div id="det-lavanderia-lista" class="space-y-1 max-h-28 overflow-y-auto text-[11px] text-slate-600">
+          <!-- Lista de lavandería -->
+        </div>
+      </div>
+
+      <!-- Préstamos / Pagos de Pedidos Imputados al Huésped -->
+      <!-- Control: Huésped No Llegó a Dormir / Revisión de Pertenencias (Alto Contraste Ejecutivo) -->
+      <div id="det-seccion-ausencia" class="hidden bg-amber-950/55 p-3 rounded-lg border border-amber-500/45 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label for="det-ausencia-check" class="flex items-center gap-2 cursor-pointer text-xs font-bold text-amber-100 select-none">
+            <input type="checkbox" id="det-ausencia-check" onchange="toggleNoLlegoADormirDesdeDetalle(this.checked)" class="w-4 h-4 rounded border-amber-400 text-amber-500 cursor-pointer">
+            <span>Huésped no llegó a dormir</span>
+          </label>
+          <span id="det-ausencia-badge" class="hidden px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide bg-amber-900/90 text-amber-200 border border-amber-500/70">
+            Pendiente revisar
+          </span>
+        </div>
+        <div id="det-ausencia-revision-wrap" class="hidden pt-2 border-t border-amber-500/30 flex flex-wrap items-center justify-between gap-2">
+          <label for="det-ausencia-estado" class="text-[11px] font-semibold text-amber-200">Estado de revisión / cosas:</label>
+          <select id="det-ausencia-estado" onchange="cambiarEstadoRevisionAusenciaDesdeDetalle(this.value)"
+            class="px-2.5 py-1 border border-amber-500/50 rounded-md text-xs font-semibold bg-slate-950 text-white outline-none focus:border-amber-400">
+            <option value="pendiente_revisar">Pendiente revisar habitación</option>
+            <option value="revisada_sin_cosas">Revisada · Sin cosas dentro</option>
+            <option value="revisada_con_cosas">Revisada · Con cosas / equipaje</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="det-seccion-prestamos" class="hidden bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] uppercase font-bold text-amber-300 block">Préstamos / Pedidos Pagados por Hotel</span>
+          <span id="det-prestamos-total" class="font-mono text-xs font-bold text-amber-400"></span>
+        </div>
+        <div id="det-prestamos-lista" class="space-y-1 max-h-28 overflow-y-auto text-[11px] text-slate-600">
+          <!-- Lista de préstamos y pagos de pedidos -->
+        </div>
+      </div>
+
+      <!-- Ajustes / Recargos por Cambio de Habitación -->
+      <div id="det-seccion-ajustes-cambio" class="hidden bg-emerald-50 p-3 rounded-lg border border-emerald-300 space-y-2">
+        <div class="flex justify-between items-center">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-800">Ajustes por Cambio de Habitación</span>
+          <span id="det-total-ajustes-cambio" class="text-xs font-extrabold font-mono text-emerald-800">+$0.00</span>
+        </div>
+        <div id="det-lista-ajustes-cambio" class="space-y-1 text-xs"></div>
+      </div>
+
+      <!-- Reembolsos / Devoluciones Registradas -->
+      <div id="det-seccion-reembolsos" class="hidden bg-rose-50 p-3 rounded-lg border border-rose-200 space-y-2">
+        <div class="flex justify-between items-center">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-rose-800">Reembolsos / Devoluciones</span>
+          <span id="det-total-reembolsos" class="text-xs font-extrabold text-rose-800">-$0.00</span>
+        </div>
+        <div id="det-lista-reembolsos" class="space-y-1 text-xs"></div>
+      </div>
+
+      <!-- Consumos de Bar / Frigobar Imputados a la Habitación -->
+      <div id="det-seccion-bar-cargos" class="hidden bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] uppercase font-bold text-slate-500 block">Consumos de Bar / Frigobar</span>
+          <span id="det-bar-total-cargos" class="font-mono text-xs font-bold text-amber-600"></span>
+        </div>
+        <div id="det-bar-lista-cargos" class="space-y-1 max-h-28 overflow-y-auto text-[11px] text-slate-600">
+          <!-- Lista de consumos -->
+        </div>
+      </div>
+
+      <div id="det-alerta-12pm" class="bg-amber-950/70 border-l-4 border-l-amber-500 border border-amber-800 p-3 rounded-lg text-amber-200 text-xs hidden">
+        <strong>Verificación de Mediodía (12:00 PM):</strong> Confirmar si el huésped renueva estadía o realiza la entrega de la habitación.
+      </div>
+
+      <!-- Estado de Facturación D2Fac en la Habitación -->
+      <div id="det-seccion-factura-d2fac" class="bg-slate-50 p-3.5 rounded-lg border border-slate-200 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <span class="text-[10px] uppercase font-bold text-slate-500 block">Facturación Electrónica D2Fac (SRI)</span>
+            <strong id="det-estado-factura-txt" class="text-xs text-slate-800">No solicitada por el cliente</strong>
+          </div>
+          <div id="det-botones-factura-emitida" class="hidden flex items-center gap-1.5">
+            <button onclick="imprimirTicketFacturaHabActual()" class="bg-blue-800 hover:bg-blue-700 text-white px-2.5 py-1 rounded text-[11px] font-semibold transition">
+              Ticket D2Fac
+            </button>
+            <button onclick="verPdfFacturaHabActual()" class="bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-800 px-2.5 py-1 rounded text-[11px] font-semibold transition">
+              PDF RIDE
+            </button>
+          </div>
+          <div id="det-botones-emitir-ahora" class="flex items-center gap-1.5">
+            <button onclick="emitirFacturaDesdeDetalle('usuario')" class="bg-blue-800/80 hover:bg-blue-700 text-white px-2.5 py-1 rounded text-[11px] font-semibold transition" title="Emitir factura con los datos del huésped">
+              Facturar a Usuario
+            </button>
+            <button onclick="emitirFacturaDesdeDetalle('empresa')" class="bg-indigo-900/80 hover:bg-indigo-800 text-indigo-100 border border-indigo-700 px-2.5 py-1 rounded text-[11px] font-semibold transition" title="Emitir factura con RUC de Empresa">
+              Facturar a Empresa
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Acciones Ejecutivas Translúcidas con Brillo y Color (estilo botón Gastos) -->
+      <div id="det-acciones-container" class="pt-3 border-t border-slate-200 space-y-3">
+        <!-- Botón Destacado de Cobro cuando existe Débito / Saldo Pendiente -->
+        <button type="button" id="btn-det-abonar" onclick="agregarAbonoReservaModal()"
+          class="hidden hn-glass-action w-full bg-emerald-950/75 hover:bg-emerald-900/85 text-emerald-200 border border-emerald-500/65 hover:border-emerald-400 font-bold px-4 py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-2 cursor-pointer">
+          <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span id="btn-det-abonar-txt">Cobrar Débito</span>
+        </button>
+
+        <!-- Cuadrícula Ordenada de Acciones Operativas Translúcidas -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <button type="button" id="btn-det-hacer-checkin" onclick="iniciarCheckinDesdeDetalleReserva()"
+            class="hidden hn-glass-action bg-emerald-950/70 hover:bg-emerald-900/80 text-emerald-200 border border-emerald-600/60 hover:border-emerald-400 font-semibold px-3 py-2 rounded-lg text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            <span>Registrar Ingreso</span>
+          </button>
+
+          <button type="button" id="btn-det-cambiar-hab" onclick="cambiarHabitacionDesdeDetalleReserva()"
+            class="hidden hn-glass-action bg-purple-950/65 hover:bg-purple-900/75 text-purple-200 border border-purple-500/55 hover:border-purple-400 font-semibold px-3 py-2 rounded-lg text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-purple-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+            <span>Cambiar Habitación</span>
+          </button>
+
+          <button type="button" id="btn-det-agregar-lavanderia" onclick="abrirModalLavanderiaDesdeDetalle()"
+            class="hidden hn-glass-action bg-sky-950/65 hover:bg-sky-900/75 text-sky-200 border border-sky-500/55 hover:border-sky-400 font-semibold px-3 py-2 rounded-lg text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-sky-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+            <span>Lavandería</span>
+          </button>
+
+          <button type="button" id="btn-det-agregar-prestamo" onclick="abrirModalPrestamoDesdeDetalle()"
+            class="hidden hn-glass-action bg-amber-950/65 hover:bg-amber-900/75 text-amber-200 border border-amber-500/55 hover:border-amber-400 font-semibold px-3 py-2 rounded-lg text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-amber-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+            <span>Préstamo / Pedido</span>
+          </button>
+
+          <button type="button" id="btn-det-extender" onclick="extenderEstadiaModal()"
+            class="hidden hn-glass-action bg-indigo-950/65 hover:bg-indigo-900/75 text-indigo-200 border border-indigo-500/55 hover:border-indigo-400 font-semibold px-3 py-2 rounded-lg text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-indigo-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            <span>Agregar +1 Día</span>
+          </button>
+
+          <button type="button" id="btn-det-reembolso" onclick="abrirModalReembolsoDesdeDetalle()"
+            class="hidden hn-glass-action bg-rose-950/65 hover:bg-rose-900/75 text-rose-200 border border-rose-500/55 hover:border-rose-400 font-semibold px-3 py-2 rounded-lg text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-rose-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+            <span>Reembolso</span>
+          </button>
+
+          <button type="button" id="btn-det-cancelar-reserva" onclick="cancelarReservaModal()"
+            class="hidden hn-glass-action bg-rose-950/70 hover:bg-rose-900/80 text-rose-200 border border-rose-500/60 hover:border-rose-400 font-semibold px-3 py-2 rounded-lg text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-rose-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            <span>Anular Reserva</span>
+          </button>
+        </div>
+
+        <!-- Fila Inferior: Incidencia (izq) y Salida Check-out / Cerrar (der) -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-700/50">
+          <button type="button" id="btn-det-lista-negra" onclick="reportarHuespedListaNegra()"
+            class="text-rose-400 hover:text-rose-300 font-semibold underline text-[11px] cursor-pointer">
+            Reportar Incidencia / Restringir
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" id="btn-det-checkout" onclick="abrirModalCheckout()"
+              class="hidden hn-glass-action bg-red-950/80 hover:bg-red-900/90 text-red-100 border border-red-500/70 hover:border-red-400 font-bold px-4 py-2 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer">
+              <svg class="w-3.5 h-3.5 text-red-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+              <span>Registrar Salida (Check-out)</span>
+            </button>
+            <button type="button" id="btn-det-cerrar-pasado" onclick="cerrarModalDetalle()"
+              class="hidden hn-glass-action bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-600 font-semibold px-4 py-2 rounded-lg text-xs transition cursor-pointer">
+              Cerrar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

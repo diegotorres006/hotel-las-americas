@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "Hotel Las Américas — Conector Booking.com",
+  "version": "2.2.0",
+  "description": "Conector silencioso para sincronizar reservas desde Booking.com Extranet al pulsar Sincronizar ahora en el Sistema Hotel Las Américas.",
+  "permissions": [
+    "storage",
+    "tabs",
+    "scripting",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://admin.booking.com/*",
+    "https://sistemahotellasamericas.web.app/*",
+    "https://sistemahotellasamericas.firebaseapp.com/*",
+    "http://localhost:3847/*",
+    "http://127.0.0.1:3847/*",
+    "file:///*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://admin.booking.com/*"
+      ],
+      "js": [
+        "content_booking.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://sistemahotellasamericas.web.app/*",
+        "https://sistemahotellasamericas.firebaseapp.com/*",
+        "http://localhost:3847/*",
+        "http://127.0.0.1:3847/*",
+        "file:///*"
+      ],
+      "js": [
+        "content_pms.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

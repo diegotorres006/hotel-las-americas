@@ -1,0 +1,557 @@
+/* ==========================================================================
+   HOTEL LAS AMÉRICAS — COMPONENTE DE VISTA RACK DE HABITACIONES
+   Archivo: src/components/RoomRackView.js
+   Soporte completo para Distribución Oficial: 31 Habitaciones en 3 Pisos
+   ========================================================================== */
+
+function actualizarContadoresCatalogoUI(listaConfig = null) {
+  if (typeof calcularResumenCatalogoHabitaciones !== 'function') return;
+  const cfg = Array.isArray(listaConfig)
+    ? listaConfig
+    : (typeof obtenerHabitacionesConfig === 'function' ? obtenerHabitacionesConfig() : DISTRIBUCION_HOTEL_AMERICAS);
+  const res = calcularResumenCatalogoHabitaciones(cfg);
+  const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+
+  setTxt('planilla-resumen-capacidad', `Hotel Las Américas · Registro Oficial de Recepción (${res.totalHabitaciones} Habitaciones · Capacidad: ${res.capacidadTotal} Personas)`);
+  setTxt('rehab-total-habs-hint', `Se muestran las ${res.totalHabitaciones} habitaciones del Hotel Las Américas con su piso, tipo, capacidad y estado actual.`);
+}
+
+function filtrarTipo(tipoId) {
+  filtroTipoActivo = (tipoId !== 'todos' && filtroTipoActivo === tipoId) ? 'todos' : tipoId;
+  const botonesTipo = ['individual', 'matrimonial', 'doble', 'triple', 'cuadruple', 'quintuple', 'sextuple'];
+  botonesTipo.forEach(id => {
+    const btn = document.getElementById('ft-' + id);
+    if (!btn) return;
+    btn.className = (id === filtroTipoActivo)
+      ? 'px-2.5 py-1 rounded-md bg-blue-800 text-white border border-blue-500 font-semibold text-xs transition shadow-2xs cursor-pointer'
+      : 'px-2.5 py-1 rounded-md bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 font-medium text-xs transition cursor-pointer';
+  });
+  renderCuadrados();
+  if (modoVistaActual === 'hoja' && typeof renderTablaHojaRegistro === 'function') renderTablaHojaRegistro();
+}
+
+/**
+ * Construye una tarjeta distinguida de color teal/turquesa para representar
+ * un alquiler del momento / estancia finalizada al final del mismo piso en el Rack.
+ */
+function crearTarjetaMomentoPasadoRack(hab, est, idx) {
+  const tieneDebito = Number(est.debito || 0) > 0.05;
+  const pagadoVal = Number(est.pagado || 0);
+  const debitoVal = Number(est.debito || 0);
+  const adCnt = Number(est.adultos ?? est.numHuespedes ?? 1);
+  const niCnt = Number(est.ninos ?? 0);
+  const codigoPers = adCnt > 0 && niCnt > 0 ? `${adCnt}A+${niCnt}N` : (adCnt > 0 ? `${adCnt}A` : `${niCnt}N`);
+
+  let matchBusq = false;
+  if (busquedaActivosTexto) {
+    matchBusq =
+      String(est.huesped || '').toLowerCase().includes(busquedaActivosTexto) ||
+      String(est.cedula || '').includes(busquedaActivosTexto) ||
+      String(hab.numero || '').includes(busquedaActivosTexto);
+  }
+
+  const card = document.createElement('div');
+  card.setAttribute('data-momento-hab', String(hab.numero));
+  card.setAttribute('data-momento-piso', String(hab.pisoId || ''));
+  card.className = 'room-card room-momento-pasado p-3 cursor-pointer flex flex-col justify-between min-h-[110px]'
+    + (matchBusq ? ' ring-2 ring-teal-300' : '')
+    + (tieneDebito ? ' room-bar-alerta' : '');
+  card.onclick = () => {
+    if (typeof verDetalleEstanciaPasada === 'function') verDetalleEstanciaPasada(hab.id, idx);
+  };
+
+  const etiquetaSalida = (hab.estanciasPasadas && hab.estanciasPasadas.length > 1)
+    ? `${idx + 1}ª SALIDA`
+    : 'MOMENTO · SALIDA';
+  const badge = `<span class="bg-cyan-950/70 text-cyan-200 border border-cyan-300/50 text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wide">${etiquetaSalida}</span>`;
+
+  const estadoTexto = est.estadoEstancia === 'cambio_habitacion'
+    ? `Trasladado a #${est.habitacionDestino || '-'}`
+    : 'Estancia finalizada';
+
+  const pieDerecha = tieneDebito
+    ? `<span class="text-amber-300 bg-amber-950/90 border border-amber-600 px-1.5 py-0.5 rounded font-bold font-mono text-[10px]">Debe $${debitoVal.toFixed(2)}</span>`
+    : `<span class="text-teal-200 font-mono font-bold text-[10px]">Pagado: $${pagadoVal.toFixed(2)}</span>`;
+
+  card.innerHTML = `
+    <div class="flex items-center justify-between pb-1 border-b border-teal-500/30">
+      <div class="flex items-center gap-1.5">
+        <span class="font-bold text-xs font-mono text-teal-100">#${hab.numero}</span>
+        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-teal-950/90 text-teal-300 border border-teal-600/70 uppercase">${hab.pisoCorto}</span>
+      </div>
+      ${badge}
+    </div>
+    <div class="my-1.5">
+      <div class="flex items-center justify-between text-[11px] text-teal-200/80">
+        <span class="font-bold text-teal-200 truncate">${hab.tipo}</span>
+        <span class="text-[9px] bg-teal-950/90 text-teal-200 border border-teal-700/80 px-1 py-0.2 rounded font-semibold font-mono">${codigoPers}</span>
+      </div>
+      <div class="text-xs font-bold text-white truncate mt-1">${est.huesped || 'Huésped'}</div>
+      <div class="text-[10px] text-teal-200 font-mono font-semibold truncate mt-0.5">Ent: ${est.horaEntrada || '—'} → Sal: ${est.horaSalida || '—'}</div>
+      <div class="text-[10px] text-slate-300 font-mono truncate mt-0.5">Emp: <strong class="text-amber-300">${est.registradoPor || '—'}</strong></div>
+    </div>
+    <div class="flex items-center justify-between text-[10px] pt-1 border-t border-teal-500/30">
+      <span class="text-teal-300/90 font-medium text-[10px] truncate">${estadoTexto}</span>
+      ${pieDerecha}
+    </div>
+  `;
+
+  return card;
+}
+
+let _ultimoContextoAnimacionRack = null;
+
+function renderCuadrados() {
+  if (modoVistaActual === 'hoja') {
+    if (typeof renderTablaHojaRegistro === 'function') renderTablaHojaRegistro();
+  }
+  const habs = obtenerHabitacionesDia(fechaSeleccionada);
+  const grid = document.getElementById('grid-habitaciones');
+  if (!grid) return;
+
+  const contextoAnimacion = `${fechaSeleccionada}|${filtroActivo}|${filtroTipoActivo}|${busquedaActivosTexto}`;
+  const animarCascada = _ultimoContextoAnimacionRack !== contextoAnimacion;
+  _ultimoContextoAnimacionRack = contextoAnimacion;
+
+  grid.innerHTML = '';
+
+  let libres = 0, ocupadas = 0, reservadas = 0, debito = 0, pendientes = 0, totalPag = 0, totalDeb = 0;
+  const esHoy = fechaSeleccionada === FECHA_HOY;
+  const esFuturo = fechaSeleccionada > FECHA_HOY;
+  const esPasado = fechaSeleccionada < FECHA_HOY;
+  const post12 = esPost12PM();
+
+  habs.forEach(hab => {
+    const pendiente12 = typeof esPendienteVerificacionMediodia === 'function'
+      ? esPendienteVerificacionMediodia(hab, fechaSeleccionada)
+      : false;
+    if (hab.estado === 'libre' || hab.estado === 'sucia') libres++;
+    else if (hab.estado === 'reservada') reservadas++;
+    else if (hab.estado === 'ocupada') {
+      ocupadas++;
+      if (pendiente12) pendientes++;
+    }
+    if (Number(hab.debito || 0) > 0.05) {
+      debito++;
+    }
+
+    if (Array.isArray(hab.estanciasPasadas)) {
+      hab.estanciasPasadas.forEach(est => {
+        totalPag += Number(est.pagado || 0);
+        totalDeb += Number(est.debito || 0);
+        if (Number(est.debito || 0) > 0.05) debito++;
+      });
+    }
+
+    totalPag += (hab.pagado || 0);
+    totalDeb += (hab.debito || 0);
+  });
+
+  // Agrupar por piso preservando el orden oficial para colocar los momentos/salidas al final del mismo piso
+  const pisosOrden = [];
+  habs.forEach(h => {
+    if (!pisosOrden.includes(h.pisoId)) pisosOrden.push(h.pisoId);
+  });
+
+  let totalRenderizadas = 0;
+
+  pisosOrden.forEach(pisoId => {
+    const habsEnPisoTotal = habs.filter(x => x.pisoId === pisoId);
+    const habsVisiblesPiso = [];
+    const momentosVisiblesPiso = [];
+
+    habsEnPisoTotal.forEach(hab => {
+      if (filtroTipoActivo !== 'todos' && hab.categoriaFiltro !== filtroTipoActivo) return;
+
+      const pendiente12 = typeof esPendienteVerificacionMediodia === 'function'
+      ? esPendienteVerificacionMediodia(hab, fechaSeleccionada)
+      : false;
+      let pasaActual = true;
+      if (filtroActivo === 'libres' && hab.estado !== 'libre' && hab.estado !== 'sucia') pasaActual = false;
+      if (filtroActivo === 'ocupadas' && hab.estado !== 'ocupada') pasaActual = false;
+      if (filtroActivo === 'reservadas' && hab.estado !== 'reservada') pasaActual = false;
+      if (filtroActivo === 'debito' && !(Number(hab.debito || 0) > 0.05)) pasaActual = false;
+      if (filtroActivo === 'pendientes' && !pendiente12) pasaActual = false;
+
+      if (pasaActual) habsVisiblesPiso.push(hab);
+
+      // Tarjetas distinguidas para momentos / estancias finalizadas de esta habitación en el mismo piso
+      if (Array.isArray(hab.estanciasPasadas) && hab.estanciasPasadas.length > 0) {
+        hab.estanciasPasadas.forEach((est, idx) => {
+          const pasaMomento =
+            filtroActivo === 'todas' ||
+            (filtroActivo === 'debito' && Number(est.debito || 0) > 0.05);
+          if (pasaMomento) {
+            momentosVisiblesPiso.push({ hab, est, idx });
+          }
+        });
+      }
+    });
+
+    if (habsVisiblesPiso.length === 0 && momentosVisiblesPiso.length === 0) return;
+
+    if (habsEnPisoTotal.length > 0) {
+      const capEnPiso = habsEnPisoTotal.reduce((s, x) => s + Number(x.capacidad || 0), 0);
+      const headerPiso = document.createElement('div');
+      headerPiso.className = 'col-span-full mt-4 first:mt-0 mb-1 flex items-center justify-between px-3.5 py-2 rounded-lg hn-floor-banner';
+      headerPiso.innerHTML = `
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#d4b06a] shadow-xs"></span>
+          <span class="text-xs font-bold uppercase tracking-widest text-[#f3dfae] hn-font-serif">${habsEnPisoTotal[0].piso}</span>
+          <span class="text-[11px] text-slate-500 font-medium">(${habsEnPisoTotal.length} Habitaciones · Capacidad: ${capEnPiso} Huéspedes)</span>
+        </div>
+        <span class="text-[11px] text-[#d4b06a] font-semibold tracking-wider uppercase hn-font-serif">Hotel Las Américas</span>
+      `;
+      grid.appendChild(headerPiso);
+    }
+
+    habsVisiblesPiso.forEach(hab => {
+      totalRenderizadas++;
+      const pendiente12 = typeof esPendienteVerificacionMediodia === 'function'
+      ? esPendienteVerificacionMediodia(hab, fechaSeleccionada)
+      : false;
+
+      let matchB1 = false;
+      if (busquedaActivosTexto && hab.huesped) {
+        matchB1 =
+          hab.huesped.nombre.toLowerCase().includes(busquedaActivosTexto) ||
+          hab.huesped.cedula.includes(busquedaActivosTexto) ||
+          hab.numero.includes(busquedaActivosTexto);
+      }
+
+      const avisoManana = (!esPasado && (hab.estado === 'libre' || hab.estado === 'sucia') && typeof verificarDisponibilidadMananaHab === 'function')
+        ? verificarDisponibilidadMananaHab(hab.id, fechaSeleccionada)
+        : { bloqueada: false };
+      const badgeNoDispManana = avisoManana.bloqueada
+        ? `<span class="bg-purple-950/60 text-purple-200/90 border border-purple-300/40 text-[8.5px] font-bold px-1.5 py-0.5 rounded uppercase tracking-tight" title="${avisoManana.motivoDetalle}">No disponible mañana</span>`
+        : '';
+
+      let stateClass = 'room-libre', badge = '';
+      if (matchB1) {
+        stateClass = 'ring-2 ring-blue-500 bg-blue-950/90 border-l-4 border-l-blue-400';
+        badge = '<span class="bg-blue-700 text-white text-[9px] font-bold px-1.5 py-0.5 rounded uppercase">Localizado</span>';
+      } else if (pendiente12) {
+        stateClass = 'room-pendiente';
+        badge = '<span class="bg-amber-950/55 text-[#f3e9b5] border border-[#efe3a2]/45 text-[9px] font-bold px-1.5 py-0.5 rounded">12:00 PM</span>';
+      } else if (hab.estado === 'reservada') {
+        stateClass = 'room-reservada';
+        badge = hab.origenBooking
+          ? '<span class="bg-purple-950/65 text-purple-200 border border-purple-300/45 text-[9px] font-bold px-1.5 py-0.5 rounded tracking-wide">PRE-ASIGNADA BOOKING</span>'
+          : '<span class="bg-purple-950/65 text-purple-200 border border-purple-300/45 text-[9px] font-bold px-1.5 py-0.5 rounded tracking-wide">RESERVA PENDIENTE</span>';
+      } else if (hab.estado === 'ocupada') {
+        stateClass = esPasado ? 'room-pasado' : 'room-ocupada';
+        badge = esPasado
+          ? '<span class="bg-slate-800 text-slate-300 text-[9px] font-semibold px-1.5 py-0.5 rounded">Cerrado</span>'
+          : '<span class="bg-emerald-950/60 text-emerald-200/85 border border-emerald-400/35 text-[9px] font-bold px-1.5 py-0.5 rounded">OCUPADA (CHECK-IN)</span>';
+      } else if (hab.estado === 'sucia') {
+        hab.estado = 'libre';
+        hab.pendienteLimpieza = true;
+        stateClass = esPasado ? 'room-pasado' : (esFuturo ? 'room-libre' : 'room-sucia');
+        const baseDispS = esPasado
+          ? '<span class="bg-slate-800 text-slate-400 text-[9px] px-1.5 py-0.5 rounded">Sin uso</span>'
+          : (esFuturo
+              ? '<span class="bg-sky-950/60 text-sky-200/90 border border-sky-400/35 text-[9px] font-semibold px-1.5 py-0.5 rounded">+ Reservar</span>'
+              : '<span class="bg-orange-950/60 text-orange-200/90 border border-orange-300/45 text-[9px] font-bold px-1.5 py-0.5 rounded" title="Huésped ya se retiró: pendiente limpieza completa">Sucia · Limpieza</span>');
+        badge = badgeNoDispManana ? `<div class="flex items-center gap-1 flex-wrap justify-end">${baseDispS}${badgeNoDispManana}</div>` : baseDispS;
+      } else {
+        const cantEst = (hab.estanciasPasadas || []).length;
+        const pendienteLimp = Boolean(!esPasado && !esFuturo && hab.pendienteLimpieza);
+        stateClass = esPasado ? 'room-pasado' : (pendienteLimp ? 'room-sucia' : 'room-libre');
+        const baseDispL = esPasado
+          ? '<span class="bg-slate-800 text-slate-400 text-[9px] px-1.5 py-0.5 rounded">Sin uso</span>'
+          : (pendienteLimp
+              ? '<span class="bg-orange-950/60 text-orange-200/90 border border-orange-300/45 text-[9px] font-bold px-1.5 py-0.5 rounded" title="Huésped ya hizo Check-out: pendiente limpieza completa (cambio de sábanas)">Sucia · Limpieza</span>'
+              : (cantEst > 0
+                  ? `<span class="bg-sky-950/60 text-sky-200/90 border border-sky-400/35 text-[9px] font-bold px-1.5 py-0.5 rounded">${cantEst}x hoy · Disponible</span>`
+                  : (esFuturo
+                      ? '<span class="bg-sky-950/60 text-sky-200/90 border border-sky-400/35 text-[9px] font-semibold px-1.5 py-0.5 rounded">+ Reservar</span>'
+                      : '<span class="bg-sky-950/60 text-sky-200/90 border border-sky-400/35 text-[9px] font-bold px-1.5 py-0.5 rounded">Disponible</span>')));
+        badge = badgeNoDispManana ? `<div class="flex items-center gap-1 flex-wrap justify-end">${baseDispL}${badgeNoDispManana}</div>` : baseDispL;
+      }
+
+      const tieneSaldoPendiente = Number(hab.debito || 0) > 0.05;
+      const esSuciaPendLimpCard = Boolean(!esPasado && !esFuturo && (hab.estado === 'sucia' || (hab.estado === 'libre' && hab.pendienteLimpieza === true)));
+      // Sistema limpio de barra lateral:
+      // - Ocupada con pendiente 12:00 PM o saldo pendiente -> barra lateral amarillo muy claro (.room-bar-alerta) sobre el mismo fondo verde
+      // - Disponible hoy pero ocupada/reservada mañana -> barra lateral lavanda (.room-bar-manana) sobre el mismo fondo azul
+      const modBarraLateral = (tieneSaldoPendiente || pendiente12)
+        ? ' room-bar-alerta'
+        : (avisoManana.bloqueada && !esSuciaPendLimpCard ? ' room-bar-manana' : '');
+      const card = document.createElement('div');
+      card.className = 'room-card' + (animarCascada ? ' hn-card-reveal' : '') + ' p-3 cursor-pointer flex flex-col justify-between min-h-[110px] ' + stateClass + modBarraLateral;
+      if (animarCascada && card.style && typeof card.style.setProperty === 'function') {
+        card.style.setProperty('--hn-delay', `${Math.min(240, (totalRenderizadas - 1) * 10)}ms`);
+      }
+      card.onclick = () => clickCuadrado(hab.id);
+
+      const horaEnt = hab.horaEntrada || hab.horaRegistro || '';
+      let medio = '';
+
+      const nNoches = Number(hab.noches || 1);
+      const fSalRaw = hab.fechaSalida || (typeof sumarDiasISO === 'function' ? sumarDiasISO(hab.fechaIngreso || fechaSeleccionada, nNoches) : '');
+      const fSalTxt = typeof formatearFechaCortaDMY === 'function' ? formatearFechaCortaDMY(fSalRaw) : fSalRaw;
+      const adCnt = Number(hab.adultos ?? hab.numHuespedes ?? hab.capacidad ?? 1);
+      const niCnt = Number(hab.ninos ?? 0);
+
+      if (hab.estado === 'reservada') {
+        const modTxtRes = (hab.modificadoPor && hab.modificadoPor !== hab.registradoPor) ? ` · Mod: ${hab.modificadoPor}` : '';
+        medio = `
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span class="font-bold text-purple-300 truncate">${hab.tipo}</span>
+            <span class="text-[9px] bg-purple-950 text-purple-300 border border-purple-800 px-1 py-0.2 rounded font-semibold font-mono">${hab.capacidad} pers</span>
+          </div>
+          <div class="text-[10px] text-slate-400 font-medium truncate mt-0.5" title="${hab.descripcionCamas}">${hab.descripcionCamas}</div>
+          <div class="text-xs font-bold text-white truncate mt-1">
+            <span class="text-purple-300 text-[10px] font-semibold">Reserva:</span> ${hab.huesped ? hab.huesped.nombre : 'Huésped Booking'}
+          </div>
+          <div class="text-[10px] text-purple-200 font-mono truncate mt-0.5">Hasta: ${fSalTxt} (${nNoches}n)</div>
+          ${hab.registradoPor ? `<div class="text-[9.5px] text-purple-300 truncate mt-0.5">Emp: <strong>${hab.registradoPor}</strong>${modTxtRes}</div>` : ''}
+          <div class="text-[10px] text-amber-300 font-medium truncate mt-0.5 flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span> Pendiente de Check-in
+          </div>
+        `;
+      } else if (hab.huesped) {
+        const carBadge = (hab.vieneConCarro && hab.placa)
+          ? ` <span class="ml-1 bg-slate-950/90 text-amber-300 border border-amber-700/80 px-1 rounded text-[9px] font-mono">${hab.placa}</span>`
+          : '';
+        const lavCnt = Array.isArray(hab.cargosLavanderia) ? hab.cargosLavanderia.length : 0;
+        const lavBadge = lavCnt > 0 ? ` <span class="ml-1 bg-sky-950 text-sky-300 border border-sky-700 px-1 rounded text-[9px] font-semibold">Lav</span>` : '';
+        const prestCnt = Array.isArray(hab.cargosPrestamo) ? hab.cargosPrestamo.length : 0;
+        let ausenciaBadge = '';
+        if (hab.noLlegoADormir) {
+          if (hab.estadoRevisionAusencia === 'revisada_sin_cosas') {
+            ausenciaBadge = ` <span class="ml-1 bg-emerald-900 text-emerald-200 border border-emerald-600 px-1 rounded text-[9px] font-bold">NO DORMIR · Sin cosas</span>`;
+          } else if (hab.estadoRevisionAusencia === 'revisada_con_cosas') {
+            ausenciaBadge = ` <span class="ml-1 bg-amber-900 text-amber-200 border border-amber-500 px-1 rounded text-[9px] font-bold">NO DORMIR · Con cosas</span>`;
+          } else {
+            ausenciaBadge = ` <span class="ml-1 bg-rose-900 text-rose-200 border border-rose-500 px-1 rounded text-[9px] font-bold">NO DORMIR · Revisar</span>`;
+          }
+        }
+        const reembSum = Number(hab.totalReembolsado || 0);
+        const reembBadge = reembSum > 0 ? ` <span class="ml-1 bg-rose-950 text-rose-300 border border-rose-700 px-1 rounded text-[9px] font-semibold">Reemb -$${reembSum.toFixed(0)}</span>` : '';
+        const ajusteCambioSum = Number(hab.totalAjustesCambio || 0);
+        const ajusteCambioBadge = ajusteCambioSum > 0 ? ` <span class="ml-1 bg-emerald-950 text-emerald-300 border border-emerald-600 px-1 rounded text-[9px] font-semibold">Ajuste +$${ajusteCambioSum.toFixed(0)}</span>` : '';
+        const prestBadge = prestCnt > 0 ? ` <span class="ml-1 bg-amber-950 text-amber-300 border border-amber-700 px-1 rounded text-[9px] font-semibold">Prést</span>` : '';
+        const aseoBadge = hab.noAseo
+          ? ` <span class="ml-1 bg-rose-700 text-white border border-rose-400 px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase tracking-wide">NO ASEO</span>`
+          : (hab.aseoRealizadoHoy
+              ? ` <span class="ml-1 bg-teal-950/90 text-teal-200 border border-teal-500/70 px-1 py-0.2 rounded text-[9px] font-bold">✓ Aseo hecho</span>`
+              : ` <span class="ml-1 bg-emerald-950/90 text-emerald-300 border border-emerald-700 px-1 py-0.2 rounded text-[9px] font-semibold">✓ Aseo</span>`);
+        const detPers = hab.detallePersonas || `${adCnt} ${adCnt === 1 ? 'adulto' : 'adultos'}${niCnt > 0 ? ' y ' + niCnt + (niCnt === 1 ? ' niño' : ' niños') : ''}`;
+        const tarifaTxt = hab.totalEstadia ? ` · $${Number(hab.totalEstadia).toFixed(2)}` : '';
+        const modTxt = (hab.modificadoPor && hab.modificadoPor !== hab.registradoPor) ? ` · Mod: ${hab.modificadoPor}` : '';
+        const vigenciaTxt = hab.esMomento
+          ? `<span class="bg-teal-900/95 text-teal-200 border border-teal-400/80 px-1 py-0.2 rounded text-[9px] font-extrabold uppercase">MOMENTO · Retira ${hab.horaRetiroPrevista || 'Hoy'}</span>`
+          : (hab.salidaMediodiaMismoDia && fSalRaw === fechaSeleccionada
+              ? `<span class="bg-amber-950/90 text-amber-200 border border-amber-500/70 px-1 py-0.2 rounded text-[9px] font-bold">Salida Hoy 12:00 PM</span>`
+              : `Hasta: ${fSalTxt} (${nNoches}n)${Number(hab.porcentajeRecargoMadrugada || 0) > 0 ? ` <span class="bg-amber-950/85 text-amber-200 border border-amber-600/70 px-1 py-0.2 rounded text-[8.5px] font-bold">+${hab.porcentajeRecargoMadrugada}%</span>` : ''}`);
+        const grupoBadgeCard = hab.esRegistroGrupal
+          ? ' <span class="ml-1 bg-indigo-950/90 text-indigo-200 border border-indigo-400/75 px-1 py-0.2 rounded text-[8.5px] font-extrabold uppercase tracking-wide">Grupo</span>'
+          : '';
+        medio = `
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span class="font-bold text-emerald-200/90 truncate">${hab.tipo}</span>
+            <span class="text-[9px] bg-emerald-950/60 text-emerald-200/85 border border-emerald-400/35 px-1 py-0.2 rounded font-semibold font-mono">${adCnt > 0 && niCnt > 0 ? adCnt + 'A+' + niCnt + 'N' : (adCnt > 0 ? adCnt + 'A' : niCnt + 'N')}</span>
+          </div>
+          <div class="text-[10px] text-slate-400 font-medium truncate mt-0.5" title="${hab.descripcionCamas}">${hab.descripcionCamas}</div>
+          <div class="text-xs font-bold text-white truncate mt-1">${hab.huesped.nombre}${grupoBadgeCard}</div>
+          <div class="text-[10px] text-emerald-100/80 font-medium truncate">${detPers}${tarifaTxt}</div>
+          <div class="text-[10px] text-slate-200/90 font-mono font-semibold truncate mt-0.5">${vigenciaTxt}${aseoBadge}${ausenciaBadge}${carBadge}${lavBadge}${prestBadge}${ajusteCambioBadge}${reembBadge}</div>
+          <div class="flex items-center justify-between gap-1 mt-1">
+            <div class="text-[10px] text-slate-300 font-mono truncate">${horaEnt ? 'Ent: ' + horaEnt + ' · ' : ''}Emp: <strong class="text-amber-300">${hab.registradoPor || '—'}</strong>${modTxt}</div>
+            ${!esPasado ? `<button type="button" onclick="event.stopPropagation(); abrirCambioHabitacionDirecto(${hab.id})" class="shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded bg-purple-950/75 hover:bg-purple-900/90 text-purple-200 border border-purple-400/45 transition" title="Cambiar a este huésped a otra habitación disponible">⇄ Cambiar</button>` : ''}
+          </div>
+        `;
+      } else {
+        const cantEst = (hab.estanciasPasadas || []).length;
+        const ultEst = cantEst > 0 ? hab.estanciasPasadas[cantEst - 1] : null;
+        const cfgTempCard = typeof obtenerConfigTemporadaTarifas === 'function' ? obtenerConfigTemporadaTarifas() : { modo: 'normal' };
+        let etiquetaTarifaCard = `$${Number(hab.tarifa || 0).toFixed(2)} / noche`;
+        if (typeof calcularTarifaHabitacionOficial === 'function') {
+          const rCard = hab.reglaTarifa || '';
+          if (rCard === 'familiar_09') {
+            const c4 = calcularTarifaHabitacionOficial(hab, 4, 1, cfgTempCard);
+            etiquetaTarifaCard = `$${c4.tarifaNoche.toFixed(0)} (4–5 pers)`;
+          } else if (rCard === 'matrimonial_ventana' || rCard === 'matrimonial_interior' || rCard === 'remodelada_booking') {
+            const c2 = calcularTarifaHabitacionOficial(hab, 2, 1, cfgTempCard);
+            const tagTemp = c2.esAjusteTemporada
+              ? ` <span class="text-[8.5px] px-1 rounded font-bold uppercase ${cfgTempCard.modo === 'feriado' ? 'bg-rose-950 text-rose-300 border border-rose-700' : 'bg-amber-950 text-amber-300 border border-amber-700'}">${cfgTempCard.modo === 'feriado' ? 'Feriado' : 'Fin Sem'}</span>`
+              : '';
+            etiquetaTarifaCard = `$${c2.tarifaNoche.toFixed(0)} / pareja${tagTemp}`;
+          } else if (rCard === 'individual_pequena') {
+            const c1 = calcularTarifaHabitacionOficial(hab, 1, 1, cfgTempCard);
+            etiquetaTarifaCard = `$${c1.tarifaNoche.toFixed(0)} / noche`;
+          } else if (rCard === 'economica_privada' || rCard === 'por_persona' || rCard === 'por_persona_ventana' || rCard === 'interior_doble') {
+            const c1 = calcularTarifaHabitacionOficial(hab, rCard === 'interior_doble' ? 2 : 1, 1, cfgTempCard);
+            const unitShow = rCard === 'interior_doble' ? (c1.tarifaNoche / 2) : c1.tarifaNoche;
+            const tagTemp = c1.esAjusteTemporada
+              ? ` <span class="text-[8.5px] px-1 rounded font-bold uppercase bg-rose-950 text-rose-300 border border-rose-700">Feriado</span>`
+              : '';
+            etiquetaTarifaCard = `$${unitShow.toFixed(0)} / pers${tagTemp}`;
+          }
+        }
+        const alertaMananaLinea = avisoManana.bloqueada
+          ? `<div class="text-[9.5px] text-purple-200/90 bg-purple-950/50 border border-purple-300/35 rounded px-1.5 py-0.5 font-semibold truncate mt-1 flex items-center gap-1" title="${avisoManana.motivoDetalle}"><span class="w-1.5 h-1.5 rounded-full bg-purple-300 shrink-0"></span><span class="truncate">No disponible mañana${avisoManana.huesped ? ' · ' + avisoManana.huesped : ''}</span></div>`
+          : '';
+        const pendienteLimpLibre = Boolean(!esPasado && !esFuturo && (hab.estado === 'sucia' || hab.pendienteLimpieza === true));
+        const horaSalidaLimp = hab.ultimaSalidaParaLimpieza || (ultEst ? ultEst.horaSalida : '');
+        const lineaEstadoSalida = pendienteLimpLibre
+          ? `<div class="text-[9.5px] text-amber-300 font-mono font-bold truncate mt-0.5">${horaSalidaLimp ? 'Desocupada ' + horaSalidaLimp + ' · ' : ''}Pendiente limpieza</div>`
+          : (ultEst
+              ? '<div class="text-[9.5px] text-emerald-400 font-mono truncate mt-0.5">Desocupada ' + ultEst.horaSalida + ' · Lista</div>'
+              : (hab.registroSalidaPrevio ? '<div class="text-[9px] text-slate-400 font-mono truncate mt-0.5">Sal: ' + hab.registroSalidaPrevio.horaSalida + '</div>' : ''));
+        medio = `
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span class="font-bold text-slate-200 truncate">${hab.tipo}</span>
+            <span class="text-[9px] bg-slate-800 text-slate-300 px-1 py-0.2 rounded font-semibold font-mono">${hab.capacidad} pers</span>
+          </div>
+          <div class="text-[10px] text-slate-400 font-medium truncate mt-0.5" title="${hab.descripcionCamas}">${hab.descripcionCamas}</div>
+          <div class="text-xs font-bold text-slate-200 font-mono mt-1">${etiquetaTarifaCard}</div>
+          ${alertaMananaLinea}
+          ${lineaEstadoSalida}
+        `;
+      }
+
+      const recHabHoy = (hab.estanciasPasadas || []).reduce((acc, e) => acc + Number(e.pagado || 0), 0) + Number(hab.pagado || 0);
+
+      const pie = hab.estado === 'reservada'
+        ? `<span class="text-purple-300 font-medium text-[10px]">Sin Check-in (Pre-asignada)</span>
+           <span class="text-emerald-400 font-mono font-bold">$${hab.tarifa}.00</span>`
+        : `<span class="text-slate-400 font-medium text-[10px]">${hab.camas} ${hab.camas === 1 ? 'cama' : 'camas'} (${hab.capacidad}p)</span>
+           ${hab.debito > 0 ? '<span class="text-amber-400 bg-amber-950/80 border border-amber-700 px-1.5 py-0.5 rounded font-bold font-mono text-[10px]">Debe $' + hab.debito + '</span>' : (recHabHoy > 0 ? '<span class="text-emerald-400 font-mono font-bold text-[10px]">Hoy: $' + recHabHoy.toFixed(2) + '</span>' : (hab.facturaEmitida ? '<span class="text-sky-300 font-mono text-[9px] font-bold">FAC</span>' : ''))}`;
+
+      card.innerHTML = `
+        <div class="flex items-center justify-between pb-1 border-b border-slate-200/60">
+          <div class="flex items-center gap-1.5">
+            <span class="font-bold text-xs font-mono text-white">#${hab.numero}</span>
+            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-900/75 text-sky-200 border border-slate-600/80 uppercase">${hab.pisoCorto}</span>
+          </div>
+          ${badge}
+        </div>
+        <div class="my-1.5">${medio}</div>
+        <div class="flex items-center justify-between text-[10px] pt-1 border-t border-slate-200/80">${pie}</div>
+      `;
+      grid.appendChild(card);
+    });
+
+    // Al final de este MISMO piso: agregar las tarjetas distinguidas de momentos / estancias ya finalizadas hoy
+    momentosVisiblesPiso.forEach(({ hab, est, idx }) => {
+      totalRenderizadas++;
+      const cardMom = crearTarjetaMomentoPasadoRack(hab, est, idx);
+      if (animarCascada) {
+        cardMom.className += ' hn-card-reveal';
+        if (cardMom.style && typeof cardMom.style.setProperty === 'function') {
+          cardMom.style.setProperty('--hn-delay', `${Math.min(260, (totalRenderizadas - 1) * 10)}ms`);
+        }
+      }
+      grid.appendChild(cardMom);
+    });
+  });
+
+  if (totalRenderizadas === 0) {
+    const emptyBox = document.createElement('div');
+    emptyBox.className = 'col-span-full py-10 text-center bg-slate-900/90 border border-[#d4b06a]/45 rounded-xl text-slate-100 text-xs font-medium shadow-lg backdrop-blur-md';
+    emptyBox.innerHTML = 'No existen habitaciones que coincidan con la combinación de filtros seleccionada.';
+    grid.appendChild(emptyBox);
+  }
+
+  const setElText = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
+  setElText('count-todas', habs.length);
+  setElText('count-libres', libres);
+  setElText('count-ocupadas', ocupadas);
+  setElText('count-reservadas', reservadas);
+  setElText('count-debito', debito);
+  setElText('count-pendientes', pendientes);
+  if (typeof actualizarContadoresCatalogoUI === 'function') actualizarContadoresCatalogoUI();
+
+  if (typeof actualizarIndicadoresCajaHeader === 'function') {
+    actualizarIndicadoresCajaHeader(fechaSeleccionada);
+  } else {
+    setElText('top-pagado', '$' + totalPag.toFixed(2));
+    setElText('top-debito', '$' + totalDeb.toFixed(2));
+  }
+}
+
+function cambiarModoVista(modo) {
+  const esAdmin = typeof esUsuarioAdministradora === 'function' ? esUsuarioAdministradora() : false;
+  const modoFinal = (modo === 'admin' && !esAdmin) ? 'rack' : modo;
+  modoVistaActual = modoFinal;
+
+  const btnRack = document.getElementById('btn-vista-rack');
+  const btnHoja = document.getElementById('btn-vista-hoja');
+  const btnBar = document.getElementById('btn-vista-bar');
+  const btnAdmin = document.getElementById('btn-vista-admin');
+  const gridHab = document.getElementById('grid-habitaciones');
+  const tablaHoja = document.getElementById('contenedor-tabla-registro');
+  const vistaBar = document.getElementById('contenedor-vista-bar');
+  const vistaAdmin = document.getElementById('contenedor-vista-admin');
+  const leyenda = document.getElementById('leyenda-plano');
+
+  const estiloInactivo = 'px-3 py-1 rounded-md text-slate-600 hover:text-slate-900 flex items-center gap-1.5 transition cursor-pointer';
+  const estiloActivo = 'px-3 py-1 rounded-md bg-slate-900 text-white flex items-center gap-1.5 shadow-2xs transition cursor-pointer';
+  const estiloAdminInactivo = 'px-3 py-1 rounded-md text-purple-300 hover:text-white flex items-center gap-1.5 transition cursor-pointer';
+  const estiloAdminActivo = 'px-3 py-1 rounded-md bg-purple-900 text-white border border-purple-500/80 flex items-center gap-1.5 shadow-2xs transition cursor-pointer';
+
+  if (btnRack) btnRack.className = (modoFinal === 'rack') ? estiloActivo : estiloInactivo;
+  if (btnHoja) btnHoja.className = (modoFinal === 'hoja') ? estiloActivo : estiloInactivo;
+  if (btnBar) btnBar.className = (modoFinal === 'bar') ? estiloActivo : estiloInactivo;
+  if (btnAdmin && esAdmin) {
+    btnAdmin.className = (modoFinal === 'admin') ? estiloAdminActivo : estiloAdminInactivo;
+    if (btnAdmin.style) btnAdmin.style.display = '';
+  }
+
+  if (gridHab) gridHab.classList.toggle('hidden', modoFinal !== 'rack');
+  if (tablaHoja) tablaHoja.classList.toggle('hidden', modoFinal !== 'hoja');
+  if (vistaBar) vistaBar.classList.toggle('hidden', modoFinal !== 'bar');
+  if (vistaAdmin) vistaAdmin.classList.toggle('hidden', modoFinal !== 'admin');
+
+  const esBar = modoFinal === 'bar';
+  const esVistaAdmin = modoFinal === 'admin';
+  const ocultarFiltrosHab = esBar || esVistaAdmin;
+
+  if (esBar) {
+    if (!esAdmin || fechaSeleccionada > FECHA_HOY) {
+      fechaSeleccionada = FECHA_HOY;
+    }
+  }
+  if (typeof actualizarInterfazSegunFecha === 'function') {
+    actualizarInterfazSegunFecha();
+  } else if (typeof actualizarVisibilidadBarraFechasPorVista === 'function') {
+    actualizarVisibilidadBarraFechasPorVista();
+  }
+
+  if (leyenda) {
+    leyenda.classList.toggle('hidden', ocultarFiltrosHab);
+    leyenda.classList.toggle('xl:flex', !ocultarFiltrosHab);
+    if (leyenda.style) leyenda.style.display = ocultarFiltrosHab ? 'none' : '';
+  }
+
+  const fEstado = document.getElementById('filtros-habitaciones-estado');
+  const fPisoTipo = document.getElementById('filtros-habitaciones-piso-tipo');
+  const fRow1 = document.getElementById('filter-toolbar-row1');
+  if (fEstado) {
+    fEstado.classList.toggle('hidden', ocultarFiltrosHab);
+    if (fEstado.style) fEstado.style.display = ocultarFiltrosHab ? 'none' : '';
+  }
+  if (fPisoTipo) {
+    fPisoTipo.classList.toggle('hidden', ocultarFiltrosHab);
+    if (fPisoTipo.style) fPisoTipo.style.display = ocultarFiltrosHab ? 'none' : '';
+  }
+  if (fRow1) {
+    fRow1.classList.toggle('justify-end', ocultarFiltrosHab);
+    fRow1.classList.toggle('justify-between', !ocultarFiltrosHab);
+  }
+
+  if (modoFinal === 'hoja') {
+    if (typeof renderTablaHojaRegistro === 'function') renderTablaHojaRegistro();
+    if (window.HotelNorteMotion && tablaHoja) window.HotelNorteMotion.animarEntradaVista(tablaHoja);
+  } else if (modoFinal === 'bar') {
+    if (typeof renderVistaBar === 'function') renderVistaBar();
+    if (window.HotelNorteMotion && vistaBar) window.HotelNorteMotion.animarEntradaVista(vistaBar);
+  } else if (modoFinal === 'admin') {
+    if (typeof cambiarTabAdmin === 'function') cambiarTabAdmin(typeof tabAdminActivo !== 'undefined' ? tabAdminActivo : 'diario');
+    if (window.HotelNorteMotion && vistaAdmin) window.HotelNorteMotion.animarEntradaVista(vistaAdmin);
+  } else if (window.HotelNorteMotion && gridHab) {
+    window.HotelNorteMotion.animarEntradaVista(gridHab);
+  }
+}
